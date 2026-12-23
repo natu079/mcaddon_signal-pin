@@ -33,34 +33,65 @@ ORANGE_DARK = (164, 78, 24, 255)
 WHITE = (244, 252, 255, 255)
 
 
-def make_pin_sprite(size: int = 64) -> Image.Image:
-    """Signal pin sprite drawn at 4x then nearest-downsampled to 16x16."""
-    scale = size / 64.0
-    img = Image.new("RGBA", (size, size), CLEAR)
-    d = ImageDraw.Draw(img)
+def make_pin_sprite() -> Image.Image:
+    """Hand-built 16x16 item icon (flat pixels, symmetric)."""
+    img = Image.new("RGBA", (16, 16), CLEAR)
+    px = img.load()
 
-    def s(v: float) -> int:
-        return int(round(v * scale))
+    def setp(x: int, y: int, color) -> None:
+        if 0 <= x < 16 and 0 <= y < 16:
+            px[x, y] = color
 
-    # Signal waves (left and right arcs)
-    d.arc((s(3), s(4), s(31), s(32)), 205, 325, fill=CYAN, width=s(4.0))
-    d.arc((s(33), s(4), s(61), s(32)), 215, 335, fill=CYAN, width=s(4.0))
-    d.arc((s(-3), s(0), s(25), s(28)), 215, 310, fill=CYAN_MID, width=s(3.4))
-    d.arc((s(39), s(0), s(67), s(28)), 230, 325, fill=CYAN_MID, width=s(3.4))
+    # Signal arcs (left then mirrored right).
+    for x, y, color in (
+        (3, 2, CYAN), (2, 3, CYAN), (2, 4, CYAN), (2, 5, CYAN), (2, 6, CYAN), (3, 7, CYAN),
+    ):
+        setp(x, y, color)
+        setp(15 - x, y, color)
 
-    # Pin body (map marker silhouette)
-    d.ellipse((s(18), s(9), s(46), s(37)), fill=BROWN_DARK)
-    d.polygon([(s(21), s(29)), (s(43), s(29)), (s(32), s(61))], fill=BROWN_DARK)
-    d.ellipse((s(21), s(12), s(43), s(34)), fill=GOLD)
-    d.polygon([(s(23), s(28)), (s(41), s(28)), (s(32), s(56))], fill=GOLD)
-    d.arc((s(21), s(12), s(43), s(34)), 20, 160, fill=GOLD_HI, width=s(4.0))
-    d.polygon([(s(34), s(31)), (s(41), s(29)), (s(32), s(56))], fill=ORANGE)
-    d.line([(s(23), s(28)), (s(41), s(28))], fill=GOLD, width=s(3.0))
-    d.ellipse((s(27), s(18), s(37), s(28)), fill=WHITE)
-    d.ellipse((s(29), s(20), s(35), s(26)), fill=CYAN)
-    d.ellipse((s(30), s(21), s(32), s(23)), fill=WHITE)
+    # (y, outline_left, outline_right, fill_left, fill_right)
+    rows = [
+        (1, 6, 9, 9, 6),
+        (2, 4, 11, 5, 10),
+        (3, 4, 11, 5, 10),
+        (4, 4, 11, 5, 10),
+        (5, 4, 11, 5, 10),
+        (6, 5, 10, 6, 9),
+        (7, 5, 10, 6, 9),
+        (8, 6, 9, 7, 8),
+        (9, 6, 9, 7, 8),
+        (10, 6, 9, 7, 8),
+        (11, 6, 9, 7, 8),
+        (12, 6, 9, 7, 8),
+        (13, 7, 8, 8, 7),
+    ]
+    for y, ox0, ox1, _, _ in rows:
+        for x in range(ox0, ox1 + 1):
+            setp(x, y, BROWN_DARK)
+    for y, _, _, fx0, fx1 in rows:
+        if fx0 > fx1:
+            continue
+        for x in range(fx0, fx1 + 1):
+            if x >= 10:
+                setp(x, y, ORANGE_DARK)
+            elif x >= 8:
+                setp(x, y, ORANGE)
+            else:
+                setp(x, y, GOLD)
 
-    return img.resize((16, 16), Image.NEAREST)
+    # Top-left highlight.
+    for x, y in ((5, 2), (5, 3), (6, 2)):
+        setp(x, y, GOLD_HI)
+    # Shaft highlight.
+    setp(7, 10, GOLD_HI)
+
+    # Center glow ring (white ring, cyan center).
+    for y in range(3, 7):
+        for x in range(6, 10):
+            border = x in (6, 9) or y in (3, 6)
+            setp(x, y, WHITE if border else CYAN)
+
+    return img
 
 
 def make_spark_texture() -> Image.Image:
@@ -96,103 +127,104 @@ def make_logo_32() -> Image.Image:
             for x in range(x0, x1 + 1):
                 setp(x, y, color)
 
-    # Rounded pixel background frame.
+    # Rounded pixel frame.
     rect(2, 1, 29, 30, OUTLINE)
     rect(1, 2, 30, 29, OUTLINE)
-    rect(3, 2, 28, 29, BG_DARK)
-    rect(2, 3, 29, 28, BG_DARK)
-    for x in range(4, 28):
-        setp(x, 2, BORDER_DARK)
-        setp(x, 29, BORDER_DARK)
-    for y in range(4, 28):
-        setp(2, y, BORDER_DARK)
-        setp(29, y, BORDER_DARK)
-    rect(2, 2, 2, 2, (0, 0, 0, 0))
-    rect(29, 2, 29, 2, (0, 0, 0, 0))
-    rect(2, 29, 2, 29, (0, 0, 0, 0))
-    rect(29, 29, 29, 29, (0, 0, 0, 0))
-
-    # Inner panel plate with stepped corners.
+    rect(2, 2, 29, 29, BG_DARK)
+    for x, y in ((1, 1), (30, 1), (1, 30), (30, 30)):
+        setp(x, y, (0, 0, 0, 0))
+    # Panel and thin inner border.
+    rect(3, 3, 28, 28, BORDER_DARK)
     rect(4, 4, 27, 27, BG_MID)
+    rect(5, 5, 26, 26, BG_MID)
     for x, y in ((4, 4), (27, 4), (4, 27), (27, 27)):
         setp(x, y, BG_DARK)
-    # Subtle pixel-stripe texture (flat, no gradients).
-    for i in range(5):
-        for j in range(5):
-            if (i + j) % 2 == 0:
-                setp(5 + i * 5, 5 + j * 5, (22, 48, 69, 255))
-    # Corner rivets.
-    for x, y in ((4, 4), (26, 4), (4, 26), (26, 26)):
-        setp(x, y, CYAN_MID)
-        setp(x + 1 if x < 16 else x - 1, y, BORDER)
 
-    # Signal arcs: chunky flat cyan pixels around the pin head.
-    for cx, direction in ((16, 1), (16, -1)):
-        for r, color in ((13.8, CYAN), (11.4, CYAN_MID)):
-            for deg in range(-46, 47, 2):
-                a = math.radians(deg)
-                x = int(round(cx + direction * r * math.cos(a)))
-                y = int(round(11 + r * math.sin(a)))
-                setp(x, y, color)
-                setp(x, y + 1, color)
+    # Signal wave parentheses (left arc mirrored to the right).
+    left_arc = [
+        (7, 4, CYAN), (8, 4, CYAN),
+        (6, 5, CYAN), (7, 5, CYAN),
+        (6, 6, CYAN_MID),
+        (5, 7, CYAN), (6, 7, CYAN_MID),
+        (5, 8, CYAN_MID), (5, 9, CYAN_MID),
+        (4, 10, CYAN), (5, 10, CYAN_MID),
+        (4, 11, CYAN), (5, 11, CYAN_MID),
+        (4, 12, CYAN), (5, 12, CYAN_MID),
+        (5, 13, CYAN_MID), (5, 14, CYAN_MID),
+        (5, 15, CYAN), (6, 15, CYAN_MID),
+        (6, 16, CYAN), (7, 16, CYAN_MID),
+        (6, 17, CYAN), (7, 17, CYAN),
+        (7, 18, CYAN), (8, 18, CYAN),
+    ]
+    for x, y, color in left_arc:
+        setp(x, y, color)
+        setp(31 - x, y, color)
 
-    # Pin (flat pixel shapes with dark outline).
-    # Draw both outlines first, then both fills, so the neck stays connected.
-    for y in range(15, 30):
-        half = max(0, (29 - y) * 0.52)
-        x0 = int(round(16 - half))
-        x1 = int(round(16 + half))
-        for x in range(x0 - 1, x1 + 2):
-            if 0 <= x < 32:
-                setp(x, y, BROWN_DARK)
-    for y in range(0, 32):
-        for x in range(0, 32):
-            d = math.hypot(x - 16, y - 11)
-            if d <= 8.2:
-                setp(x, y, BROWN_DARK)
+    # Pin silhouette rows: (y, outline_left, outline_right, fill_left, fill_right)
+    rows = [
+        (4, 12, 19, 19, 12),
+        (5, 10, 21, 12, 19),
+        (6, 9, 22, 11, 20),
+        (7, 8, 23, 10, 21),
+        (8, 8, 23, 9, 22),
+        (9, 7, 24, 9, 22),
+        (10, 7, 24, 8, 23),
+        (11, 7, 24, 8, 23),
+        (12, 7, 24, 8, 23),
+        (13, 8, 23, 9, 22),
+        (14, 8, 23, 9, 22),
+        (15, 9, 22, 10, 21),
+        (16, 10, 21, 11, 20),
+        (17, 11, 20, 12, 19),
+        (18, 11, 20, 12, 19),
+        (19, 12, 19, 13, 18),
+        (20, 12, 19, 13, 18),
+        (21, 13, 18, 14, 17),
+        (22, 13, 18, 14, 17),
+        (23, 14, 17, 15, 16),
+        (24, 14, 17, 15, 16),
+        (25, 14, 17, 15, 16),
+        (26, 15, 16, 16, 15),
+    ]
+    for y, ox0, ox1, _, _ in rows:
+        for x in range(ox0, ox1 + 1):
+            setp(x, y, BROWN_DARK)
+    for y, _, _, fx0, fx1 in rows:
+        if fx0 > fx1:
+            continue
+        for x in range(fx0, fx1 + 1):
+            if x >= 21:
+                setp(x, y, ORANGE_DARK)
+            elif x >= 18:
+                setp(x, y, ORANGE)
+            else:
+                setp(x, y, GOLD)
 
-    for y in range(15, 27):
-        half = max(0, (27 - y) * 0.52)
-        x0 = int(round(16 - half))
-        x1 = int(round(16 + half))
-        for x in range(x0, x1 + 1):
-            setp(x, y, GOLD if x <= 16 else ORANGE)
-    for y in range(0, 32):
-        for x in range(0, 32):
-            d = math.hypot(x - 16, y - 11)
-            if d <= 7.0:
-                if x >= 17 and y >= 13:
-                    setp(x, y, ORANGE)
-                elif x >= 19 and y >= 10:
-                    setp(x, y, ORANGE_DARK)
-                else:
-                    setp(x, y, GOLD)
-    # Shaft highlight column / deep shade.
-    for y in range(17, 24):
-        setp(15, y, GOLD_HI)
-    for y in range(19, 26):
-        setp(18, y, ORANGE_DARK)
-    # Flat highlights (top-left).
-    for x, y in ((12, 6), (13, 5), (14, 5), (15, 4), (16, 4), (11, 7), (11, 8)):
+    # Flat highlights (top-left of the head).
+    for x, y in ((12, 6), (13, 6), (12, 7), (13, 7), (14, 8), (12, 8), (11, 8), (10, 9)):
         setp(x, y, GOLD_HI)
-    # Ring / glowing center.
+    # Shaft highlight column.
+    for y in range(19, 24):
+        setp(14, y, GOLD_HI)
+
+    # Center ring / glowing dot.
     for y in range(0, 32):
         for x in range(0, 32):
-            d = math.hypot(x - 16, y - 11)
-            if d <= 3.3:
+            d = math.hypot((x + 0.5) - 16.0, (y + 0.5) - 11.0)
+            if d <= 3.1:
                 setp(x, y, WHITE)
-            if d <= 2.3:
+            if d <= 2.2:
                 setp(x, y, CYAN)
             if d <= 1.0:
                 setp(x, y, WHITE)
 
-    # Pixel sparkles.
-    for x, y in ((6, 7), (25, 8), (7, 23)):
+    # Corner sparkles.
+    for x, y in ((7, 23), (24, 23)):
         setp(x, y, WHITE)
-        setp(x - 1, y, CYAN)
-        setp(x + 1, y, CYAN)
-        setp(x, y - 1, CYAN)
-        setp(x, y + 1, CYAN)
+        setp(x - 1, y, CYAN_MID)
+        setp(x + 1, y, CYAN_MID)
+        setp(x, y - 1, CYAN_MID)
+        setp(x, y + 1, CYAN_MID)
 
     return img
 
@@ -202,7 +234,7 @@ def main() -> None:
     PARTICLE_DIR.mkdir(parents=True, exist_ok=True)
     ART.mkdir(parents=True, exist_ok=True)
 
-    sprite = make_pin_sprite(64)
+    sprite = make_pin_sprite()
     sprite.save(ITEM_DIR / "sp_pin.png")
     make_spark_texture().save(PARTICLE_DIR / "signal_pin_spark.png")
 

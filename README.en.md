@@ -2,7 +2,7 @@
 
 ![Signal Pin icon](art/pack_icon_512.png)
 
-Signal Pin is a location-sharing and quick-signal add-on for Minecraft Bedrock Edition (v0.1.1).
+Signal Pin is a location-sharing and quick-signal add-on for Minecraft Bedrock Edition (v0.1.2).
 Use the **Signal Pin** item to send one of five signals: **Look here**, **Gather**, **Help**, **Danger**, or **Thanks**. Everyone gets a chat message, title alert, sound, a 12-second HUD arrow and distance, and a colored light beam at the sender's location.
 
 ## What it adds
