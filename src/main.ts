@@ -3,12 +3,13 @@ import {
   CommandPermissionLevel,
   CustomCommandParamType,
   CustomCommandStatus,
+  ItemStack,
   MolangVariableMap,
   Player,
   system,
   world,
 } from "@minecraft/server";
-import type { Vector3 } from "@minecraft/server";
+import type { EntityInventoryComponent, Vector3 } from "@minecraft/server";
 import {
   MAX_ACTIVE_PINGS,
   PIN_COOLDOWN_TICKS,
@@ -34,6 +35,7 @@ const SETTING_KEYS = {
   hud: "signal_pin:hud",
   beacon: "signal_pin:beacon",
   lastKind: "signal_pin:last_kind",
+  starterGiven: "signal_pin:starter_given",
 } as const;
 
 type SettingKey = "sound" | "title" | "hud" | "beacon";
@@ -292,6 +294,54 @@ function openSettings(player: Player): void {
     });
 }
 
+
+function hasPinInInventory(player: Player): boolean {
+  try {
+    const inventory = player.getComponent(
+      "minecraft:inventory"
+    ) as EntityInventoryComponent | undefined;
+    const container = inventory?.container;
+    if (!container) return false;
+    for (let index = 0; index < container.size; index++) {
+      if (container.getItem(index)?.typeId === PIN_ID) return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+function giveStarterPin(player: Player): void {
+  const lang = langOf(player);
+  try {
+    if (player.getDynamicProperty(SETTING_KEYS.starterGiven) === true) return;
+    player.setDynamicProperty(SETTING_KEYS.starterGiven, true);
+
+    if (hasPinInInventory(player)) return;
+
+    const inventory = player.getComponent(
+      "minecraft:inventory"
+    ) as EntityInventoryComponent | undefined;
+    const container = inventory?.container;
+    if (!container) return;
+
+    const item = new ItemStack(PIN_ID, 1);
+    const leftover = container.addItem(item);
+    if (leftover) {
+      player.dimension.spawnItem(item, player.location);
+    }
+    tell(
+      player,
+      lang,
+      lang === "ja"
+        ? "合図ピンが最初から持ち物に入っています。使ってみてね。"
+        : "A Signal Pin has been added to your starting inventory."
+    );
+  } catch (error) {
+    console.warn(`[signal-pin] failed to give starter pin: ${String(error)}`);
+  }
+}
+
 function handlePinUse(player: Player): void {
   if (player.isSneaking) {
     const last = getLastKind(player);
@@ -425,6 +475,12 @@ world.afterEvents.worldLoad.subscribe(() => {
   activePings = [];
   cooldownUntil.clear();
   console.log("[signal-pin] loaded");
+});
+
+world.afterEvents.playerSpawn.subscribe((event) => {
+  if (!event.initialSpawn) return;
+  const player = event.player;
+  system.run(() => giveStarterPin(player));
 });
 
 world.afterEvents.itemUse.subscribe((event) => {
