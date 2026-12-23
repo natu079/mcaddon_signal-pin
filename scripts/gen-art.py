@@ -6,7 +6,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 BP = ROOT / "packs" / "BP"
@@ -229,6 +229,49 @@ def make_logo_32() -> Image.Image:
     return img
 
 
+
+FONT_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+
+def pixel_text(text: str, size: int, scale: int, color, shadow=(8, 16, 26, 255)):
+    font = ImageFont.truetype(FONT_B, size)
+    box = font.getbbox(text)
+    w = box[2] - box[0] + 3
+    h = box[3] - box[1] + 3
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).text((1 - box[0], 1 - box[1]), text, font=font, fill=255)
+    mask = mask.point(lambda v: 255 if v >= 110 else 0)
+    low = Image.new("RGBA", (w + 1, h + 1), (0, 0, 0, 0))
+    shadow_mask = Image.new("L", (w + 1, h + 1), 0)
+    shadow_mask.paste(mask, (1, 1))
+    low.paste(shadow, (0, 0), shadow_mask)
+    low.paste(color, (0, 0), mask)
+    return low.resize(((w + 1) * scale, (h + 1) * scale), Image.NEAREST)
+
+
+def draw_thumbnail(logo32: Image.Image) -> Image.Image:
+    width, height = 720, 340
+    img = Image.new("RGBA", (width, height), (16, 28, 42, 255))
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, width - 1, height - 1), outline=(32, 72, 94, 255), width=4)
+    d.rectangle((10, 10, width - 11, height - 11), outline=(23, 49, 68, 255), width=2)
+
+    icon = logo32.resize((256, 256), Image.NEAREST)
+    img.alpha_composite(icon, (36, 42))
+
+    white = (240, 247, 252, 255)
+    cyan = (126, 214, 236, 255)
+    muted = (150, 176, 194, 255)
+    dim = (100, 124, 142, 255)
+
+    img.alpha_composite(pixel_text("SIGNAL", 20, 3, white), (332, 62))
+    img.alpha_composite(pixel_text("PIN", 20, 3, cyan), (332, 122))
+    img.alpha_composite(pixel_text("SHOW YOUR SPOT", 10, 2, cyan), (336, 194))
+    img.alpha_composite(pixel_text("SHARE THE SIGNAL", 10, 2, muted), (336, 216))
+    img.alpha_composite(pixel_text("MINECRAFT BEDROCK ADDON", 8, 2, dim), (336, 270))
+    return img
+
+
 def main() -> None:
     ITEM_DIR.mkdir(parents=True, exist_ok=True)
     PARTICLE_DIR.mkdir(parents=True, exist_ok=True)
@@ -238,7 +281,9 @@ def main() -> None:
     sprite.save(ITEM_DIR / "sp_pin.png")
     make_spark_texture().save(PARTICLE_DIR / "signal_pin_spark.png")
 
-    logo = make_logo_32().convert("RGB")
+    logo_rgba = make_logo_32()
+    draw_thumbnail(logo_rgba).convert("RGB").save(ART / "mcpedl_thumbnail_720x340.png")
+    logo = logo_rgba.convert("RGB")
     logo.resize((512, 512), Image.NEAREST).save(ART / "logo_512.png")
     logo.resize((512, 512), Image.NEAREST).save(ART / "pack_icon_512.png")
     logo.resize((1024, 1024), Image.NEAREST).save(ART / "pack_icon_1024.png")
