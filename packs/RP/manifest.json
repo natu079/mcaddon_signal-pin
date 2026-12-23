@@ -1,0 +1,29 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "signal-pin RP",
+    "description": "signal-pin resource pack",
+    "uuid": "9cd8e748-ffda-4248-8b4a-b16f75e1285c",
+    "version": [
+      0,
+      1,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      70
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "73ff0ad8-8e1f-4425-9e75-8510c2a1984f",
+      "version": [
+        0,
+        1,
+        0
+      ]
+    }
+  ]
+}
