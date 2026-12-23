@@ -13,7 +13,9 @@
   - サイト表示バージョンは v1.0.0（初回投稿時の既定値）
 - MCPEDL: **未同期** — CurseForge 承認後に CurseForge Import（Project ID 1897220）を実行
   - 予定 URL: https://mcpedl.com/signal-pin/
-- クラフターズコロニー: **未投稿**（ログイン後に投稿）
+- クラフターズコロニー: **公開済み** — https://minecraft-mcworld.com/284542/
+  - ファイル: `signal-pin_v0.1.2.mcaddon`（ZIPではなくmcaddonとして投稿）
+  - タグ: アドオン / 統合版 / ユーティリティ / マルチプレイ / 位置共有 / 合図ピン / 便利 / ビーコン / コミュニケーション
 - 公式サイト: `site.json` 作成後に `./update-site.sh signal-pin`
 
 ## 用意するファイル
@@ -74,14 +76,12 @@ AORIN には `description-ja.txt` 相当の内容を日本語で掲載済み（�
 2. https://mcpedl.com/signal-pin/ の公開と内容を確認
 3. 監視オートメーションの通知を確認
 
-## クラフターズコロニー（ログイン後）
+## クラフターズコロニー投稿メモ
 
-1. https://minecraft-mcworld.com/login/ にログイン
-2. 投稿フォームに以下を設定
-   - タイトル: `Signal Pin — 合図ピン`
-   - 投稿者: `natu079`
-   - カテゴリ: 統合版 / アドオン
-   - ファイル: `signal-pin_v0.1.2.mcaddon`
-   - 画像: `pack_icon_512.png`、スクリーンショット2枚
-   - 説明文: `description-ja.txt`
-3. 公開後に投稿 URL を確定し、監視・集計・公式サイトへ反映
+- 投稿 URL: https://minecraft-mcworld.com/284542/
+- 投稿タイトル: `Signal Pin — 合図ピン`
+- 投稿種別: `ビヘイビア＆リソース`
+- サムネイル: `mcpedl_thumbnail_720x340.png`
+- アドオンファイル: `signal-pin_v0.1.2.mcaddon`
+- タグ: `アドオン,統合版,ユーティリティ,マルチプレイ,位置共有,合図ピン,便利,ビーコン,コミュニケーション`
+- 記事: `description-ja.txt` 相当のHTML（見出し・箇条書き）
