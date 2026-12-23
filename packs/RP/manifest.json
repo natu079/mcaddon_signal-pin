@@ -1,8 +1,8 @@
 {
   "format_version": 2,
   "header": {
-    "name": "signal-pin RP",
-    "description": "signal-pin resource pack",
+    "name": "合図ピン RP",
+    "description": "合図ピンのアイテムテクスチャと光柱パーティクル",
     "uuid": "9cd8e748-ffda-4248-8b4a-b16f75e1285c",
     "version": [
       0,

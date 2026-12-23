@@ -1,0 +1,148 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  PING_KINDS,
+  PIN_TTL_TICKS,
+  directionArrow,
+  formatDimensionName,
+  formatDistance,
+  formatPingChat,
+  formatPingHud,
+  formatPingTitle,
+  langFromLocale,
+  parsePingKind,
+  pickActivePing,
+  pruneExpiredPings,
+} from "../src/logic";
+import type { PingRecord } from "../src/logic";
+
+function ping(overrides: Partial<PingRecord> = {}): PingRecord {
+  return {
+    id: 1,
+    kindId: "here",
+    senderId: "p1",
+    senderName: "Alice",
+    dimensionId: "minecraft:overworld",
+    x: 10,
+    y: 64,
+    z: 0,
+    createdAt: 100,
+    expiresAt: 100 + PIN_TTL_TICKS,
+    beacon: true,
+    ...overrides,
+  };
+}
+
+test("5種類の合図と色・優先度が定義されている", () => {
+  assert.deepEqual(
+    PING_KINDS.map((kind) => kind.id),
+    ["here", "gather", "help", "danger", "thanks"]
+  );
+  const ids = new Set(PING_KINDS.map((kind) => kind.id));
+  assert.equal(ids.size, PING_KINDS.length);
+  for (const kind of PING_KINDS) {
+    assert.ok(kind.label.ja.length > 0);
+    assert.ok(kind.label.en.length > 0);
+    assert.ok(kind.colorCode.startsWith("§"));
+    assert.ok(kind.beamHeight > 0);
+    for (const channel of [kind.color.red, kind.color.green, kind.color.blue]) {
+      assert.ok(channel >= 0 && channel <= 1);
+    }
+  }
+});
+
+test("入力文字列から合図の種類を引ける（大文字・空白を許容）", () => {
+  assert.equal(parsePingKind("here")?.id, "here");
+  assert.equal(parsePingKind("  DANGER ")?.id, "danger");
+  assert.equal(parsePingKind("unknown"), undefined);
+});
+
+test("ロケール判定", () => {
+  assert.equal(langFromLocale("ja_JP"), "ja");
+  assert.equal(langFromLocale("ja"), "ja");
+  assert.equal(langFromLocale("en_US"), "en");
+  assert.equal(langFromLocale(undefined), "en");
+});
+
+test("ディメンション名の日本語・英語表示", () => {
+  assert.equal(formatDimensionName("minecraft:overworld", "ja"), "オーバーワールド");
+  assert.equal(formatDimensionName("minecraft:overworld", "en"), "Overworld");
+  assert.equal(formatDimensionName("minecraft:nether", "ja"), "ネザー");
+  assert.equal(formatDimensionName("minecraft:the_end", "en"), "The End");
+});
+
+test("方角矢印: 前後左右と斜め", () => {
+  // Looking toward +Z: forward is +Z, right is -X.
+  assert.equal(directionArrow(0, 10, 0, 1), "↑");
+  assert.equal(directionArrow(0, -10, 0, 1), "↓");
+  assert.equal(directionArrow(-10, 0, 0, 1), "→");
+  assert.equal(directionArrow(10, 0, 0, 1), "←");
+  assert.equal(directionArrow(-10, 10, 0, 1), "↗");
+  assert.equal(directionArrow(-10, -10, 0, 1), "↘");
+  assert.equal(directionArrow(10, 10, 0, 1), "↖");
+  assert.equal(directionArrow(10, -10, 0, 1), "↙");
+});
+
+test("方角矢印: 真上を向いていても水平方向を使う・同じ地点は点", () => {
+  assert.equal(directionArrow(0, 10, 0, 0), "↑");
+  assert.equal(directionArrow(0, 0, 0, 1), "●");
+});
+
+test("距離表示", () => {
+  assert.equal(formatDistance(0.4), "<1m");
+  assert.equal(formatDistance(12.4), "12m");
+  assert.equal(formatDistance(1234), "1.2km");
+});
+
+test("チャット行に送信者・合図・座標・ディメンションが入る", () => {
+  const line = formatPingChat(ping({ kindId: "danger", x: 12.8, y: 70.2, z: -5.9 }), "ja");
+  assert.match(line, /\[合図\]/);
+  assert.match(line, /Alice/);
+  assert.match(line, /危険/);
+  assert.match(line, /X 12 \/ Y 70 \/ Z -6/);
+  assert.match(line, /オーバーワールド/);
+});
+
+test("タイトルは合図ごとの表示になる", () => {
+  const title = formatPingTitle(ping({ kindId: "help" }), "en");
+  assert.equal(title.title, "§aHelp!");
+  assert.match(title.subtitle, /Alice/);
+  assert.match(title.subtitle, /10, 64, 0/);
+});
+
+test("HUDは同じディメンションでは矢印と距離、違う場合はその旨を表示", () => {
+  const p = ping({ kindId: "gather", x: 100, y: 64, z: 0 });
+  const same = formatPingHud(
+    p,
+    { dimensionId: "minecraft:overworld", x: 0, y: 64, z: 0, viewX: 0, viewZ: 1 },
+    "ja"
+  );
+  assert.match(same, /集合/);
+  assert.match(same, /←/); // facing +Z (south), east (+X) is to the left
+  assert.match(same, /100m/);
+
+  const other = formatPingHud(
+    p,
+    { dimensionId: "minecraft:nether", x: 0, y: 64, z: 0, viewX: 0, viewZ: 1 },
+    "en"
+  );
+  assert.match(other, /other dimension/);
+});
+
+test("期限切れの合図は消え、優先度の高い合図が選ばれる", () => {
+  const now = 1000;
+  const expired = ping({ id: 1, createdAt: 100, expiresAt: 900, kindId: "danger" });
+  const here = ping({ id: 2, kindId: "here", createdAt: 950, expiresAt: 1200 });
+  const help = ping({ id: 3, kindId: "help", createdAt: 940, expiresAt: 1200 });
+  const thanks = ping({ id: 4, kindId: "thanks", createdAt: 990, expiresAt: 1200 });
+
+  const active = pruneExpiredPings([expired, here, help, thanks], now);
+  assert.deepEqual(
+    active.map((p) => p.id),
+    [2, 3, 4]
+  );
+  assert.equal(pickActivePing(active, now)?.id, 3);
+
+  const expires = pickActivePing([expired], now);
+  assert.equal(expires, undefined);
+});

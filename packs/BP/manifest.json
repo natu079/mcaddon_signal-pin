@@ -1,8 +1,8 @@
 {
   "format_version": 2,
   "header": {
-    "name": "signal-pin BP",
-    "description": "signal-pin behavior pack",
+    "name": "合図ピン BP",
+    "description": "位置と方向を共有する合図ピン（Signal Pin）のビヘイビアパック",
     "uuid": "19b63413-8d42-456c-9aa4-c8e793de54d2",
     "version": [
       0,
