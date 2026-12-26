@@ -12,7 +12,7 @@
   - Description を v1.0.0 に更新済み
   - ギャラリーに新スクリーンショット2枚（mode menu / mob pin）を追加済み
 - AORIN: **v1.0.0 更新済み** — https://aorin.net/v/Signal-Pin-C19g/
-  - 本文・スクリーンショット4枚・v1.0.0ファイルを更新済み
+  - 本文・スクリーンショット2枚・v1.0.0ファイルを更新済み
 - クラフターズコロニー: **未更新（ログイン切れのため）** — https://minecraft-mcworld.com/284542/
   - ログイン後に v1.0.0 ファイル・記事・サムネイルへ差し替え
 - MCPEDL: CurseForge承認待ち（Project ID 1897220）
@@ -25,7 +25,7 @@
 | サムネイル（MCPEDL 同期用） | `mcpedl_thumbnail_720x340.png`（タイトルを `MCPEDL` にする） |
 | アドオンファイル | `signal-pin_v1.0.0.mcaddon` |
 | BP / RP 単体 | `signal-pin_v1.0.0_BP.mcpack` / `signal-pin_v1.0.0_RP.mcpack` |
-| スクリーンショット4枚 | `screenshots/01-mode-menu.jpg` 〜 `04-hud-and-beam.jpg` |
+| スクリーンショット2枚 | `screenshots/01-mode-menu.jpg` / `02-mob-pin.jpg` |
 | 説明文 | `description-ja.txt` / `description-en.txt` |
 | ライセンス | MIT（ルートの `LICENSE`） |
 
@@ -33,8 +33,6 @@
 
 1. `01-mode-menu.jpg` — 合図ピンのモードメニュー（現在のモードと狙える距離を表示）
 2. `02-mob-pin.jpg` — モブに「危険」をピンした様子（モブ名・座標・HUD・光柱/マーカー）
-3. `03-signal-menu.jpg` — 合図ピンのメニュー画面（5種類の合図）
-4. `04-hud-and-beam.jpg` — 通常ワールドで「ここ見て」を送信した様子（HUDの矢印・距離と光の柱）
 
 MCPEDL 同期用に、ギャラリー内の1枚（`mcpedl_thumbnail_720x340.png`）はタイトルを **`MCPEDL`** にしてください（最初の20枚以内）。
 
@@ -50,14 +48,14 @@ MCPEDL 同期用に、ギャラリー内の1枚（`mcpedl_thumbnail_720x340.png`
 - プロジェクト: Signal Pin（Project ID `1897220`）
 - 管理画面: https://authors.curseforge.com/#/projects/1897220/files
 - 更新ファイル: `Signal Pin v1.0.0`（Game version 26.70 / Release）
-- ギャラリーにスクリーンショット4枚＋`MCPEDL`サムネイルを追加
+- ギャラリーにスクリーンショット2枚＋`MCPEDL`サムネイルを追加
 - Description を v1.0.0 の英語説明に更新
 
 ### AORIN
 
 - 公開URL: https://aorin.net/v/Signal-Pin-C19g/
 - 新バージョン `1.0.0` として `signal-pin_v1.0.0.mcaddon` を追加
-- 記事に新しいスクリーンショットを追加
+- 記事を新しいスクリーンショット2枚に入れ替え
 
 ### クラフターズコロニー
 
