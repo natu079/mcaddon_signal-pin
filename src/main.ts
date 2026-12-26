@@ -9,15 +9,22 @@ import {
   system,
   world,
 } from "@minecraft/server";
-import type { EntityInventoryComponent, Vector3 } from "@minecraft/server";
+import type {
+  Entity,
+  EntityInventoryComponent,
+  EntityTypeFamilyComponent,
+  Vector3,
+} from "@minecraft/server";
 import {
   MAX_ACTIVE_PINGS,
   PIN_COOLDOWN_TICKS,
   PIN_ID,
+  PIN_TARGET_RANGE,
   PIN_TTL_TICKS,
   PING_KINDS,
   PING_KIND_BY_ID,
   clampName,
+  clampTargetLabel,
   formatPingChat,
   formatPingHud,
   formatPingTitle,
@@ -34,14 +41,14 @@ const SETTING_KEYS = {
   title: "signal_pin:title",
   hud: "signal_pin:hud",
   beacon: "signal_pin:beacon",
-  lastKind: "signal_pin:last_kind",
+  selectedKind: "signal_pin:last_kind",
   starterGiven: "signal_pin:starter_given",
 } as const;
 
 type SettingKey = "sound" | "title" | "hud" | "beacon";
 
 const KIND_DESCRIPTIONS: Record<PingKindId, Record<Lang, string>> = {
-  here: { ja: "今いる場所を知らせる", en: "Show where you are" },
+  here: { ja: "狙った場所を知らせる", en: "Mark the spot you are aiming at" },
   gather: { ja: "みんなを呼ぶ", en: "Call everyone over" },
   help: { ja: "助けを求める", en: "Ask for help" },
   danger: { ja: "注意をうながす", en: "Warn of danger" },
@@ -115,21 +122,124 @@ function setBoolSetting(player: Player, key: SettingKey, value: boolean): void {
   }
 }
 
-function getLastKind(player: Player): PingKind | undefined {
+function getSelectedKind(player: Player): PingKind {
   try {
-    const value = player.getDynamicProperty(SETTING_KEYS.lastKind);
-    if (typeof value === "string") return PING_KIND_BY_ID.get(value);
+    const value = player.getDynamicProperty(SETTING_KEYS.selectedKind);
+    if (typeof value === "string") {
+      const kind = PING_KIND_BY_ID.get(value);
+      if (kind) return kind;
+    }
   } catch {
     // ignore
   }
+  return PING_KINDS[0]!;
+}
+
+function setSelectedKind(player: Player, kindId: PingKindId): void {
+  try {
+    player.setDynamicProperty(SETTING_KEYS.selectedKind, kindId);
+  } catch {
+    // ignore
+  }
+}
+
+interface TargetHit {
+  entity?: Entity;
+  location: Vector3;
+  label?: string;
+}
+
+function isMobEntity(entity: Entity): boolean {
+  try {
+    const families = entity.getComponent(
+      "minecraft:type_family"
+    ) as EntityTypeFamilyComponent | undefined;
+    return families?.hasTypeFamily("mob") === true;
+  } catch {
+    return false;
+  }
+}
+
+function entityLabel(entity: Entity): string {
+  const custom = entity.nameTag?.trim();
+  if (custom) return clampTargetLabel(custom);
+  return clampTargetLabel(entity.typeId.replace(/^minecraft:/, "").replace(/_/g, " "));
+}
+
+/** Find the mob at the crosshair, or the block/location behind it. */
+function resolveAimedTarget(player: Player): TargetHit | undefined {
+  let eye: Vector3 = player.location;
+  try {
+    eye = player.getHeadLocation();
+  } catch {
+    // use player location
+  }
+
+  let mobHits: Array<{ entity: Entity; distance: number }> = [];
+  try {
+    mobHits = player
+      .getEntitiesFromViewDirection({ maxDistance: PIN_TARGET_RANGE })
+      .filter((hit) => isMobEntity(hit.entity))
+      .map((hit) => ({ entity: hit.entity, distance: hit.distance }))
+      .sort((a, b) => a.distance - b.distance);
+  } catch {
+    // Raycast unavailable; fall through to block raycast.
+  }
+
+  let blockLocation: Vector3 | undefined;
+  try {
+    const hit = player.getBlockFromViewDirection({ maxDistance: PIN_TARGET_RANGE });
+    if (hit) {
+      blockLocation = {
+        x: hit.block.location.x + hit.faceLocation.x,
+        y: hit.block.location.y + hit.faceLocation.y,
+        z: hit.block.location.z + hit.faceLocation.z,
+      };
+    }
+  } catch {
+    // ignore
+  }
+
+  const blockDistance = blockLocation
+    ? Math.hypot(
+        blockLocation.x - eye.x,
+        blockLocation.y - eye.y,
+        blockLocation.z - eye.z
+      )
+    : Number.POSITIVE_INFINITY;
+  const mob = mobHits[0];
+
+  if (mob && mob.distance <= blockDistance + 0.05) {
+    const loc = mob.entity.location;
+    return {
+      entity: mob.entity,
+      location: { x: loc.x, y: loc.y, z: loc.z },
+      label: entityLabel(mob.entity),
+    };
+  }
+  if (blockLocation) return { location: blockLocation };
   return undefined;
 }
 
-function setLastKind(player: Player, kindId: PingKindId): void {
-  try {
-    player.setDynamicProperty(SETTING_KEYS.lastKind, kindId);
-  } catch {
-    // ignore
+function refreshTrackedTargets(): void {
+  for (const ping of activePings) {
+    if (!ping.targetEntityId) continue;
+    let entity: Entity | undefined;
+    try {
+      entity = world.getEntity(ping.targetEntityId);
+    } catch {
+      entity = undefined;
+    }
+    if (entity?.isValid) {
+      const loc = entity.location;
+      ping.x = loc.x;
+      ping.y = loc.y;
+      ping.z = loc.z;
+      ping.dimensionId = entity.dimension.id;
+    } else {
+      // Keep the last known position as a fixed point.
+      ping.targetEntityId = undefined;
+    }
   }
 }
 
@@ -154,7 +264,17 @@ function sendPing(player: Player, kind: PingKind): void {
     return;
   }
 
-  const location = player.location;
+  const target = resolveAimedTarget(player);
+  if (!target) {
+    actionBar(
+      player,
+      lang === "ja"
+        ? "§7モブかブロックに照準を合わせてから使ってね"
+        : "§7Aim at a mob or a block before using the pin"
+    );
+    return;
+  }
+
   const beacon = getBoolSetting(player, "beacon");
   const record: PingRecord = {
     id: nextPingId++,
@@ -162,12 +282,14 @@ function sendPing(player: Player, kind: PingKind): void {
     senderId: player.id,
     senderName: clampName(player.name) || "Player",
     dimensionId: player.dimension.id,
-    x: location.x,
-    y: location.y,
-    z: location.z,
+    x: target.location.x,
+    y: target.location.y,
+    z: target.location.z,
     createdAt: now,
     expiresAt: now + PIN_TTL_TICKS,
     beacon,
+    targetEntityId: target.entity?.id,
+    targetLabel: target.label,
   };
 
   activePings = pruneExpiredPings(activePings, now).filter(
@@ -179,60 +301,67 @@ function sendPing(player: Player, kind: PingKind): void {
   }
 
   cooldownUntil.set(player.id, now + PIN_COOLDOWN_TICKS);
-  setLastKind(player, kind.id);
+  setSelectedKind(player, kind.id);
 
-  for (const target of world.getPlayers()) {
-    const targetLang = langOf(target);
+  for (const targetPlayer of world.getPlayers()) {
+    const targetLang = langOf(targetPlayer);
     try {
-      target.sendMessage(formatPingChat(record, targetLang));
+      targetPlayer.sendMessage(formatPingChat(record, targetLang));
     } catch {
       // ignore
     }
 
-    if (target.id === player.id) {
-      if (getBoolSetting(target, "sound")) {
-        playSound(target, "random.click", 0.45, 1.25);
+    if (targetPlayer.id === player.id) {
+      if (getBoolSetting(targetPlayer, "sound")) {
+        playSound(targetPlayer, "random.click", 0.45, 1.25);
       }
       continue;
     }
 
-    if (getBoolSetting(target, "sound")) {
-      playSound(target, kind.soundId, kind.soundVolume, kind.soundPitch);
+    if (getBoolSetting(targetPlayer, "sound")) {
+      playSound(targetPlayer, kind.soundId, kind.soundVolume, kind.soundPitch);
     }
-    if (getBoolSetting(target, "title")) {
+    if (getBoolSetting(targetPlayer, "title")) {
       const title = formatPingTitle(record, targetLang);
-      showTitle(target, title.title, title.subtitle);
+      showTitle(targetPlayer, title.title, title.subtitle);
     }
   }
 
+  const targetText =
+    target.label ?? (lang === "ja" ? "照準先" : "aimed spot");
   actionBar(
     player,
     lang === "ja"
-      ? `§b[合図]§r §a${kind.label.ja}§r を送りました`
-      : `§b[Signal]§r §a${kind.label.en}§r sent`
+      ? `§b[合図]§r §a${kind.label.ja}§r を ${targetText} に送りました`
+      : `§b[Signal]§r §a${kind.label.en}§r sent to ${targetText}`
   );
   console.log(
     `[signal-pin] ${record.senderName} -> ${kind.id} ` +
-      `@ ${Math.floor(record.x)}, ${Math.floor(record.y)}, ${Math.floor(record.z)}`
+      `@ ${targetText} (${Math.floor(record.x)}, ${Math.floor(record.y)}, ${Math.floor(record.z)})`
   );
 }
 
 function openPinMenu(player: Player): void {
   const lang = langOf(player);
+  const current = getSelectedKind(player);
   const form = new ActionFormData()
-    .title(lang === "ja" ? "合図ピン" : "Signal Pin")
+    .title(lang === "ja" ? "合図ピンのモード" : "Signal Pin mode")
     .body(
       lang === "ja"
-        ? "送りたい合図を選んでください。\n受け取った人は12秒間、画面の矢印と距離で場所を確認できます。"
-        : "Choose a signal to send.\nEveryone sees its direction and distance on screen for 12 seconds."
+        ? `送信する合図を選んでください。
+現在: ${current.colorCode}${current.label.ja}§r
+
+通常使用で、狙ったモブ（いなければ照準先の地点）にすぐピンを刺します。`
+        : `Choose the signal mode to send.\nCurrent: ${current.colorCode}${current.label.en}§r\n\nNormal use immediately pins the aimed mob (or the aimed point if no mob).`
     );
 
   for (const kind of PING_KINDS) {
+    const mark = kind.id === current.id ? "§a● " : "§7○ ";
     form.button(
-      `${kind.colorCode}${kind.label[lang]}§r  §7${KIND_DESCRIPTIONS[kind.id][lang]}`
+      `${mark}${kind.colorCode}${kind.label[lang]}§r  §7${KIND_DESCRIPTIONS[kind.id][lang]}`
     );
   }
-  form.button(lang === "ja" ? "§8設定" : "§8Settings");
+  form.button(lang === "ja" ? "§8通知・表示の設定" : "§8Notification and display settings");
 
   form
     .show(player)
@@ -242,7 +371,15 @@ function openPinMenu(player: Player): void {
       if (index < 0) return;
       if (index < PING_KINDS.length) {
         const kind = PING_KINDS[index];
-        if (kind) sendPing(player, kind);
+        if (kind) {
+          setSelectedKind(player, kind.id);
+          actionBar(
+            player,
+            lang === "ja"
+              ? `§a合図モードを ${kind.colorCode}${kind.label.ja}§a に変更しました`
+              : `§aSignal mode set to ${kind.colorCode}${kind.label.en}§a`
+          );
+        }
       } else {
         system.run(() => openSettings(player));
       }
@@ -344,13 +481,10 @@ function giveStarterPin(player: Player): void {
 
 function handlePinUse(player: Player): void {
   if (player.isSneaking) {
-    const last = getLastKind(player);
-    if (last) {
-      sendPing(player, last);
-      return;
-    }
+    openPinMenu(player);
+    return;
   }
-  openPinMenu(player);
+  sendPing(player, getSelectedKind(player));
 }
 
 function hasNearbyViewer(ping: PingRecord, radius: number): boolean {
@@ -379,7 +513,7 @@ function spawnBeacon(ping: PingRecord): void {
   const molang = new MolangVariableMap();
   molang.setColorRGB("variable.color", kind.color);
   const baseX = ping.x;
-  const baseY = Math.floor(ping.y) + 1;
+  const baseY = ping.y + 0.05;
   const baseZ = ping.z;
   const topY = baseY + kind.beamHeight;
 
@@ -436,6 +570,7 @@ function updatePings(): void {
   const now = system.currentTick;
   activePings = pruneExpiredPings(activePings, now);
   if (activePings.length === 0) return;
+  refreshTrackedTargets();
 
   const fallbackView: Vector3 = { x: 0, y: 0, z: 1 };
 
@@ -496,7 +631,7 @@ system.beforeEvents.startup.subscribe((event) => {
   registry.registerCommand(
     {
       name: "signal_pin:ping",
-      description: "Open the Signal Pin menu",
+      description: "Open the Signal Pin mode menu",
       permissionLevel: CommandPermissionLevel.Any,
       cheatsRequired: false,
     },
@@ -516,7 +651,7 @@ system.beforeEvents.startup.subscribe((event) => {
   registry.registerCommand(
     {
       name: "signal_pin:send",
-      description: "Send a signal: here, gather, help, danger, or thanks",
+      description: "Send a signal at the aimed mob or point: here, gather, help, danger, or thanks",
       permissionLevel: CommandPermissionLevel.Any,
       cheatsRequired: false,
       mandatoryParameters: [{ name: "kind", type: CustomCommandParamType.String }],

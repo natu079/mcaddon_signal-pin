@@ -9,6 +9,7 @@ import {
   formatPingChat,
   formatPingHud,
   formatPingTitle,
+  clampTargetLabel,
   langFromLocale,
   parsePingKind,
   pickActivePing,
@@ -108,6 +109,20 @@ test("タイトルは合図ごとの表示になる", () => {
   assert.equal(title.title, "§aHelp!");
   assert.match(title.subtitle, /Alice/);
   assert.match(title.subtitle, /10, 64, 0/);
+});
+
+test("モブ対象のラベルがチャットとタイトルに入る", () => {
+  const target = ping({ kindId: "danger", targetLabel: "zombie" });
+  const chat = formatPingChat(target, "ja");
+  assert.match(chat, /\[zombie\]/);
+  assert.match(chat, /危険/);
+  const title = formatPingTitle(target, "ja");
+  assert.match(title.subtitle, /\[zombie\]/);
+});
+
+test("ターゲットラベルは32文字に切り詰める", () => {
+  assert.equal(clampTargetLabel("  zombie  "), "zombie");
+  assert.equal(clampTargetLabel("a".repeat(40)).length, 32);
 });
 
 test("HUDは同じディメンションでは矢印と距離、違う場合はその旨を表示", () => {

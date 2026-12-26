@@ -2,35 +2,47 @@
 
 ![Signal Pin icon](art/pack_icon_512.png)
 
-Signal Pin is a location-sharing and quick-signal add-on for Minecraft Bedrock Edition (v0.1.2).
-Use the **Signal Pin** item to send one of five signals: **Look here**, **Gather**, **Help**, **Danger**, or **Thanks**. Everyone gets a chat message, title alert, sound, a 12-second HUD arrow and distance, and a colored light beam at the sender's location.
+Signal Pin is a location-sharing and quick-signal add-on for Minecraft Bedrock Edition (v0.1.3).
+Aim at a mob (or the block behind it) and use the **Signal Pin** item to send one of five signals: **Look here**, **Gather**, **Help**, **Danger**, or **Thanks**. Everyone gets a chat message, title alert, sound, a 12-second HUD arrow and distance, and a colored light beam at the pinned target.
 
 ## What it adds
 
 | Element | Description |
 | --- | --- |
 | Signal Pin | Reusable item that sends five kinds of signals |
-| Light beam | Colored particle beacon at the pinged location |
+| Light beam | Colored particle beacon at the pinned target |
 | Direction HUD | Eight-way arrow and distance relative to each viewer |
+| Target tracking | Pins on mobs follow the mob for 12 seconds |
 
 ## How to use
 
 1. On your first join, you start with **one Signal Pin** in your inventory (no duplicate if you already have one). You can craft another if you lose it.
-2. Use the **Signal Pin** (right-click / use button).
-3. Choose a signal from the menu.
+2. Aim the crosshair at a **mob** or a **block**.
+3. Use the **Signal Pin** (right-click / use button) to immediately send a pin in the currently selected signal mode — no menu opens.
+   - Mob priority: if aiming at a mob, that mob is pinned
+   - Otherwise, the hit block location is pinned
+   - If nothing is hit within 48 blocks, no ping is sent and a hint is shown
 4. All players receive:
-   - a chat line with sender, signal, coordinates, and dimension
+   - a chat line with sender, signal, target mob name (if any), coordinates, and dimension
    - a title alert (can be disabled)
    - a signal-specific sound (can be disabled)
-   - a 12-second HUD arrow and distance to the ping (can be disabled)
-   - a colored light beam at the location (sender can disable)
-5. **Sneak + use** to resend your last signal without opening the menu.
+   - a 12-second HUD arrow and distance to the pin (can be disabled)
+   - a colored light beam at the pin (sender can disable)
+5. **Sneak + use** opens the signal-mode and notification menu (it does not send a ping).
+
+### Target detection
+
+- Checks up to **48 blocks** along the crosshair.
+- Mob priority: if the crosshair hits a mob, the pin follows that mob for 12 seconds.
+  - If the mob dies or unloads, the pin stays at its last known position.
+- If no mob is hit, the pin is placed at the hit block location.
+- Players are not auto-targeted.
 
 ### Signals
 
 | Signal | Color | Purpose | Beam height |
 | --- | --- | --- | --- |
-| Look here (ここ見て) | Aqua | Show your current location | 18 |
+| Look here (ここ見て) | Aqua | Mark the aimed spot | 18 |
 | Gather (集合) | Yellow | Call everyone over | 24 |
 | Help (手伝って) | Green | Ask for help | 28 |
 | Danger (危険) | Red | Warn others | 32 |
@@ -38,12 +50,13 @@ Use the **Signal Pin** item to send one of five signals: **Look here**, **Gather
 
 - Same dimension: HUD shows arrow and distance. Other dimension: shows "other dimension".
 - Pings expire after **12 seconds**; a sender's new ping replaces their previous ping.
+- Pins on mobs update their coordinates, beam, and HUD as the mob moves.
 - Sending has a **2-second** cooldown.
 - The HUD is driven by priority: Danger → Help → Gather → Look here → Thanks.
 
 ### Settings
 
-Open **Settings** in the pin menu or run `/signal_pin:settings` to toggle per player:
+Open **Notification and display settings** in the sneak-use menu or run `/signal_pin:settings` to toggle per player:
 
 - Play notification sounds
 - Show title alerts
@@ -54,8 +67,8 @@ Open **Settings** in the pin menu or run `/signal_pin:settings` to toggle per pl
 
 | Command | Description |
 | --- | --- |
-| `/signal_pin:ping` | Open the signal menu |
-| `/signal_pin:send <kind>` | Send a signal (`here` / `gather` / `help` / `danger` / `thanks`) |
+| `/signal_pin:ping` | Open the signal mode menu (selection only) |
+| `/signal_pin:send <kind>` | Send the specified signal at the aimed mob/point (`here` / `gather` / `help` / `danger` / `thanks`) |
 | `/signal_pin:settings` | Open settings |
 
 ## Recipe
@@ -99,6 +112,6 @@ python3 scripts/gen-art.py
 
 ## Notes
 
-- The ping shares the sender's position at the time of sending. The beam only renders in loaded chunks.
+- Pins on mobs follow them while valid; if the mob disappears, the last position is kept. The beam only renders in loaded chunks.
 - Active pings are kept in memory and reset when the server restarts.
 - When several signals are active, the HUD shows the highest-priority one.

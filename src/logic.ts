@@ -33,6 +33,10 @@ export interface PingRecord {
   createdAt: number;
   expiresAt: number;
   beacon: boolean;
+  /** Live entity id when the pin is attached to a mob. */
+  targetEntityId?: string;
+  /** Display label for the aimed mob (name tag or entity type id). */
+  targetLabel?: string;
 }
 
 export const PIN_ID = "signal_pin:pin";
@@ -40,6 +44,8 @@ export const PIN_TTL_TICKS = 12 * 20;
 export const PIN_COOLDOWN_TICKS = 40;
 export const MAX_ACTIVE_PINGS = 16;
 export const MAX_NAME_LENGTH = 32;
+export const PIN_TARGET_RANGE = 48;
+export const MAX_TARGET_LABEL_LENGTH = 32;
 
 export const PING_KINDS: readonly PingKind[] = [
   {
@@ -174,18 +180,20 @@ export function formatPingChat(ping: PingRecord, lang: Lang): string {
   if (!kind) return "";
   const label = kind.label[lang];
   const dim = formatDimensionName(ping.dimensionId, lang);
+  const target = ping.targetLabel ? `§f[${ping.targetLabel}]§r ` : "";
   return (
     `${prefix(lang)} §e${ping.senderName}§r: ` +
-    `${kind.colorCode}${label}§r §7@ ${formatCoords(ping.x, ping.y, ping.z)} (${dim})`
+    `${kind.colorCode}${label}§r ${target}§7@ ${formatCoords(ping.x, ping.y, ping.z)} (${dim})`
   );
 }
 
 export function formatPingTitle(ping: PingRecord, lang: Lang): { title: string; subtitle: string } {
   const kind = PING_KIND_BY_ID.get(ping.kindId);
   if (!kind) return { title: prefix(lang), subtitle: ping.senderName };
+  const target = ping.targetLabel ? `§f[${ping.targetLabel}]§r ` : "";
   return {
     title: `${kind.colorCode}${kind.title[lang]}`,
-    subtitle: `§e${ping.senderName}§r §7@ ${floorNumber(ping.x)}, ${floorNumber(ping.y)}, ${floorNumber(ping.z)}`,
+    subtitle: `§e${ping.senderName}§r ${target}§7@ ${floorNumber(ping.x)}, ${floorNumber(ping.y)}, ${floorNumber(ping.z)}`,
   };
 }
 
@@ -241,4 +249,11 @@ export function pruneExpiredPings(pings: readonly PingRecord[], now: number): Pi
 export function clampName(name: string): string {
   const trimmed = name.trim();
   return trimmed.length > MAX_NAME_LENGTH ? trimmed.slice(0, MAX_NAME_LENGTH) : trimmed;
+}
+
+export function clampTargetLabel(label: string): string {
+  const trimmed = label.trim();
+  return trimmed.length > MAX_TARGET_LABEL_LENGTH
+    ? trimmed.slice(0, MAX_TARGET_LABEL_LENGTH)
+    : trimmed;
 }
