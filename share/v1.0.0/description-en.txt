@@ -1,0 +1,58 @@
+Signal Pin v1.0.0 is a location-sharing and quick-signal add-on for Minecraft Bedrock Edition. Aim at a mob or a point and pin one of five signals.
+
+Features:
+- Signal Pin item: reusable item for five signals. First-time players start with one, and it can be crafted. The item name shows the selected mode (e.g. "Signal Pin (Danger)").
+- Floating pin marker: a colored pin-shaped icon floating at the target, visible to all nearby players.
+- Light beam: a colored particle beacon at the pinned target.
+- Direction HUD: an eight-way arrow and distance relative to each viewer.
+- Target tracking: pins on mobs follow the mob for 12 seconds.
+
+Signals:
+- Look here (aqua)
+- Gather (yellow)
+- Help (green)
+- Danger (red)
+- Thanks (pink, with hearts)
+
+How to use:
+1. Aim the crosshair at a mob or a block.
+2. Use the Signal Pin to immediately pin the currently selected mode — no menu opens.
+   - Mob priority: if aiming at a mob, that mob is pinned (mob names shown in Japanese / English)
+   - Otherwise, the hit block location is pinned
+   - If nothing is hit within the aim range, no ping is sent and a hint is shown
+3. All players receive a chat line (coordinates, dimension, mob name), title alert, and sound. For 12 seconds they see a HUD arrow/distance and a light beam plus floating pin marker at the target.
+4. Sneak + use opens the signal-mode and notification menu.
+5. Selecting the Signal Pin in the hotbar shows its current mode name.
+
+Aim range:
+- Auto: device max render distance x 16 blocks (capped at 16 chunks = 256 blocks)
+- Manual: /signal_pin:range <chunks> sets 1-32 chunks (0 returns to auto)
+- The current range is shown in the sneak menu and in the no-target hint.
+
+Settings:
+Open the sneak-use menu or run /signal_pin:settings to toggle per player:
+- Play notification sounds
+- Show title alerts
+- Show HUD direction and distance
+- Spawn a light beam and pin marker for your own pings
+
+Recipe:
+  G
+G R G
+  I
+G = Gold Ingot, R = Redstone Dust, I = Iron Ingot
+
+Commands:
+/signal_pin:ping — open the signal mode menu
+/signal_pin:send <kind> — send the specified signal at the aimed mob/point (here / gather / help / danger / thanks)
+/signal_pin:range <chunks> — set aim range in chunks (0 = auto, 1-32)
+/signal_pin:settings — open settings
+
+Notes:
+- Pings expire after 12 seconds. A sender's new ping replaces their previous ping.
+- Sending has a 2-second cooldown, and the item also has a cooldown to prevent repeated use while holding the use button.
+- The HUD shows the highest-priority active signal: Danger -> Help -> Gather -> Look here -> Thanks.
+- Pings from another dimension show "other dimension" on the HUD.
+- Menus, chat, titles, and HUD automatically switch between Japanese and English.
+- Requires Minecraft Bedrock 1.26.70+. No experimental features required.
+- All players need the same add-on (BP/RP) installed in the world/server.
