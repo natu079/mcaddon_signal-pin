@@ -10,6 +10,8 @@ import {
   formatPingHud,
   formatPingTitle,
   clampTargetLabel,
+  entityTargetLabel,
+  pinItemName,
   langFromLocale,
   parsePingKind,
   pickActivePing,
@@ -111,13 +113,32 @@ test("タイトルは合図ごとの表示になる", () => {
   assert.match(title.subtitle, /10, 64, 0/);
 });
 
-test("モブ対象のラベルがチャットとタイトルに入る", () => {
-  const target = ping({ kindId: "danger", targetLabel: "zombie" });
+test("モブ対象のラベルがチャット・タイトル・HUDに入る", () => {
+  const target = ping({ kindId: "danger", targetTypeId: "minecraft:zombie" });
   const chat = formatPingChat(target, "ja");
-  assert.match(chat, /\[zombie\]/);
+  assert.match(chat, /\[ゾンビ\]/);
   assert.match(chat, /危険/);
   const title = formatPingTitle(target, "ja");
-  assert.match(title.subtitle, /\[zombie\]/);
+  assert.match(title.subtitle, /\[ゾンビ\]/);
+  const hud = formatPingHud(
+    target,
+    { dimensionId: "minecraft:overworld", x: 0, y: 64, z: 0, viewX: 0, viewZ: 1 },
+    "en"
+  );
+  assert.match(hud, /\[Zombie\]/);
+});
+
+test("モブ名はカスタム名を優先し、なければ言語別の和名になる", () => {
+  assert.equal(entityTargetLabel(undefined, "minecraft:zombie", "ja"), "ゾンビ");
+  assert.equal(entityTargetLabel(undefined, "minecraft:zombie", "en"), "Zombie");
+  assert.equal(entityTargetLabel("ボス", "minecraft:zombie", "en"), "ボス");
+  assert.equal(entityTargetLabel(undefined, "minecraft:unknown_mob", "ja"), "unknown mob");
+});
+
+test("合図ピンのアイテム名に現在のモードが入る", () => {
+  const danger = PING_KINDS.find((k) => k.id === "danger")!;
+  assert.equal(pinItemName(danger, "ja"), "合図ピン（危険）");
+  assert.equal(pinItemName(danger, "en"), "Signal Pin (Danger)");
 });
 
 test("ターゲットラベルは32文字に切り詰める", () => {

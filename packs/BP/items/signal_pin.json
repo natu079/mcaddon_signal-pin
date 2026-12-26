@@ -16,6 +16,10 @@
       "minecraft:use_modifiers": {
         "use_duration": 0.05,
         "movement_modifier": 1.0
+      },
+      "minecraft:cooldown": {
+        "category": "signal_pin:pin",
+        "duration": 2.0
       }
     }
   }

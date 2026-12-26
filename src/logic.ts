@@ -1,3 +1,5 @@
+import { ENTITY_NAMES } from "./entity_names";
+
 export type Lang = "ja" | "en";
 
 export type PingKindId = "here" | "gather" | "help" | "danger" | "thanks";
@@ -35,8 +37,10 @@ export interface PingRecord {
   beacon: boolean;
   /** Live entity id when the pin is attached to a mob. */
   targetEntityId?: string;
-  /** Display label for the aimed mob (name tag or entity type id). */
+  /** Custom name tag of the aimed mob, if it has one. */
   targetLabel?: string;
+  /** Vanilla entity type id (e.g. minecraft:zombie) for localized mob names. */
+  targetTypeId?: string;
 }
 
 export const PIN_ID = "signal_pin:pin";
@@ -180,7 +184,8 @@ export function formatPingChat(ping: PingRecord, lang: Lang): string {
   if (!kind) return "";
   const label = kind.label[lang];
   const dim = formatDimensionName(ping.dimensionId, lang);
-  const target = ping.targetLabel ? `§f[${ping.targetLabel}]§r ` : "";
+  const targetName = targetLabelFor(ping, lang);
+  const target = targetName ? `§f[${targetName}]§r ` : "";
   return (
     `${prefix(lang)} §e${ping.senderName}§r: ` +
     `${kind.colorCode}${label}§r ${target}§7@ ${formatCoords(ping.x, ping.y, ping.z)} (${dim})`
@@ -190,7 +195,8 @@ export function formatPingChat(ping: PingRecord, lang: Lang): string {
 export function formatPingTitle(ping: PingRecord, lang: Lang): { title: string; subtitle: string } {
   const kind = PING_KIND_BY_ID.get(ping.kindId);
   if (!kind) return { title: prefix(lang), subtitle: ping.senderName };
-  const target = ping.targetLabel ? `§f[${ping.targetLabel}]§r ` : "";
+  const targetName = targetLabelFor(ping, lang);
+  const target = targetName ? `§f[${targetName}]§r ` : "";
   return {
     title: `${kind.colorCode}${kind.title[lang]}`,
     subtitle: `§e${ping.senderName}§r ${target}§7@ ${floorNumber(ping.x)}, ${floorNumber(ping.y)}, ${floorNumber(ping.z)}`,
@@ -210,9 +216,11 @@ export function formatPingHud(ping: PingRecord, viewer: ViewerPosition, lang: La
   const kind = PING_KIND_BY_ID.get(ping.kindId);
   if (!kind) return "";
   const label = kind.label[lang];
+  const targetName = targetLabelFor(ping, lang);
+  const target = targetName ? ` §f[${targetName}]§r` : "";
   const head =
     `${prefix(lang)} §e${ping.senderName}§r ` +
-    `${kind.colorCode}${label}§r`;
+    `${kind.colorCode}${label}§r${target}`;
   if (ping.dimensionId !== viewer.dimensionId) {
     return `${head} §7(${lang === "ja" ? "別ディメンション" : "other dimension"})`;
   }
@@ -256,4 +264,27 @@ export function clampTargetLabel(label: string): string {
   return trimmed.length > MAX_TARGET_LABEL_LENGTH
     ? trimmed.slice(0, MAX_TARGET_LABEL_LENGTH)
     : trimmed;
+}
+
+export function entityTargetLabel(
+  customLabel: string | undefined,
+  typeId: string | undefined,
+  lang: Lang
+): string | undefined {
+  if (customLabel) return customLabel;
+  if (!typeId) return undefined;
+  const short = typeId.replace(/^minecraft:/, "");
+  const names = ENTITY_NAMES[short];
+  if (names) return names[lang];
+  return clampTargetLabel(short.replace(/_/g, " "));
+}
+
+export function targetLabelFor(ping: PingRecord, lang: Lang): string | undefined {
+  return entityTargetLabel(ping.targetLabel, ping.targetTypeId, lang);
+}
+
+export function pinItemName(kind: PingKind, lang: Lang): string {
+  return lang === "ja"
+    ? `合図ピン（${kind.label.ja}）`
+    : `Signal Pin (${kind.label.en})`;
 }

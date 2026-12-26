@@ -2,14 +2,14 @@
 
 ![Signal Pin icon](art/pack_icon_512.png)
 
-Signal Pin is a location-sharing and quick-signal add-on for Minecraft Bedrock Edition (v0.1.3).
+Signal Pin is a location-sharing and quick-signal add-on for Minecraft Bedrock Edition (v0.1.4).
 Aim at a mob (or the block behind it) and use the **Signal Pin** item to send one of five signals: **Look here**, **Gather**, **Help**, **Danger**, or **Thanks**. Everyone gets a chat message, title alert, sound, a 12-second HUD arrow and distance, and a colored light beam at the pinned target.
 
 ## What it adds
 
 | Element | Description |
 | --- | --- |
-| Signal Pin | Reusable item that sends five kinds of signals |
+| Signal Pin | Reusable item that sends five kinds of signals. Its item name shows the selected mode |
 | Light beam | Colored particle beacon at the pinned target |
 | Direction HUD | Eight-way arrow and distance relative to each viewer |
 | Target tracking | Pins on mobs follow the mob for 12 seconds |
@@ -17,23 +17,24 @@ Aim at a mob (or the block behind it) and use the **Signal Pin** item to send on
 ## How to use
 
 1. On your first join, you start with **one Signal Pin** in your inventory (no duplicate if you already have one). You can craft another if you lose it.
-2. Aim the crosshair at a **mob** or a **block**.
-3. Use the **Signal Pin** (right-click / use button) to immediately send a pin in the currently selected signal mode — no menu opens.
+2. Select the Signal Pin to see the current mode name (e.g. `Signal Pin (Danger)`).
+3. Aim the crosshair at a **mob** or a **block**.
+4. Use the **Signal Pin** (right-click / use button) to immediately send a pin in the currently selected signal mode — no menu opens.
    - Mob priority: if aiming at a mob, that mob is pinned
    - Otherwise, the hit block location is pinned
    - If nothing is hit within 48 blocks, no ping is sent and a hint is shown
-4. All players receive:
+5. All players receive:
    - a chat line with sender, signal, target mob name (if any), coordinates, and dimension
    - a title alert (can be disabled)
    - a signal-specific sound (can be disabled)
    - a 12-second HUD arrow and distance to the pin (can be disabled)
    - a colored light beam at the pin (sender can disable)
-5. **Sneak + use** opens the signal-mode and notification menu (it does not send a ping).
+6. **Sneak + use** opens the signal-mode and notification menu (it does not send a ping).
 
 ### Target detection
 
 - Checks up to **48 blocks** along the crosshair.
-- Mob priority: if the crosshair hits a mob, the pin follows that mob for 12 seconds.
+- Mob priority: if the crosshair hits a mob, the pin follows that mob for 12 seconds. Mob names are shown in Japanese or English.
   - If the mob dies or unloads, the pin stays at its last known position.
 - If no mob is hit, the pin is placed at the hit block location.
 - Players are not auto-targeted.
@@ -51,7 +52,7 @@ Aim at a mob (or the block behind it) and use the **Signal Pin** item to send on
 - Same dimension: HUD shows arrow and distance. Other dimension: shows "other dimension".
 - Pings expire after **12 seconds**; a sender's new ping replaces their previous ping.
 - Pins on mobs update their coordinates, beam, and HUD as the mob moves.
-- Sending has a **2-second** cooldown.
+- Sending has a **2-second** cooldown, and the item also has a 2-second item cooldown to prevent repeat use while holding the use button.
 - The HUD is driven by priority: Danger → Help → Gather → Look here → Thanks.
 
 ### Settings

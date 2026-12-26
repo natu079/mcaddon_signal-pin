@@ -25,12 +25,14 @@ import {
   PING_KIND_BY_ID,
   clampName,
   clampTargetLabel,
+  entityTargetLabel,
   formatPingChat,
   formatPingHud,
   formatPingTitle,
   langFromLocale,
   parsePingKind,
   pickActivePing,
+  pinItemName,
   prefix,
   pruneExpiredPings,
 } from "./logic";
@@ -141,12 +143,35 @@ function setSelectedKind(player: Player, kindId: PingKindId): void {
   } catch {
     // ignore
   }
+  const kind = PING_KIND_BY_ID.get(kindId);
+  if (kind) updatePinNames(player, kind);
+}
+
+function updatePinNames(player: Player, kind: PingKind = getSelectedKind(player)): void {
+  const name = pinItemName(kind, langOf(player));
+  try {
+    const inventory = player.getComponent(
+      "minecraft:inventory"
+    ) as EntityInventoryComponent | undefined;
+    const container = inventory?.container;
+    if (!container) return;
+    for (let index = 0; index < container.size; index++) {
+      const item = container.getItem(index);
+      if (!item || item.typeId !== PIN_ID) continue;
+      if (item.nameTag === name) continue;
+      item.nameTag = name;
+      container.setItem(index, item);
+    }
+  } catch {
+    // ignore
+  }
 }
 
 interface TargetHit {
   entity?: Entity;
   location: Vector3;
   label?: string;
+  typeId?: string;
 }
 
 function isMobEntity(entity: Entity): boolean {
@@ -160,10 +185,9 @@ function isMobEntity(entity: Entity): boolean {
   }
 }
 
-function entityLabel(entity: Entity): string {
+function customEntityLabel(entity: Entity): string | undefined {
   const custom = entity.nameTag?.trim();
-  if (custom) return clampTargetLabel(custom);
-  return clampTargetLabel(entity.typeId.replace(/^minecraft:/, "").replace(/_/g, " "));
+  return custom ? clampTargetLabel(custom) : undefined;
 }
 
 /** Find the mob at the crosshair, or the block/location behind it. */
@@ -214,7 +238,8 @@ function resolveAimedTarget(player: Player): TargetHit | undefined {
     return {
       entity: mob.entity,
       location: { x: loc.x, y: loc.y, z: loc.z },
-      label: entityLabel(mob.entity),
+      label: customEntityLabel(mob.entity),
+      typeId: mob.entity.typeId,
     };
   }
   if (blockLocation) return { location: blockLocation };
@@ -290,6 +315,7 @@ function sendPing(player: Player, kind: PingKind): void {
     beacon,
     targetEntityId: target.entity?.id,
     targetLabel: target.label,
+    targetTypeId: target.typeId,
   };
 
   activePings = pruneExpiredPings(activePings, now).filter(
@@ -328,7 +354,8 @@ function sendPing(player: Player, kind: PingKind): void {
   }
 
   const targetText =
-    target.label ?? (lang === "ja" ? "照準先" : "aimed spot");
+    entityTargetLabel(record.targetLabel, record.targetTypeId, lang) ??
+    (lang === "ja" ? "照準先" : "aimed spot");
   actionBar(
     player,
     lang === "ja"
@@ -613,9 +640,22 @@ world.afterEvents.worldLoad.subscribe(() => {
 });
 
 world.afterEvents.playerSpawn.subscribe((event) => {
-  if (!event.initialSpawn) return;
   const player = event.player;
-  system.run(() => giveStarterPin(player));
+  const initialSpawn = event.initialSpawn;
+  system.run(() => {
+    if (initialSpawn) giveStarterPin(player);
+    updatePinNames(player);
+  });
+});
+
+world.afterEvents.playerHotbarSelectedSlotChange.subscribe((event) => {
+  if (event.itemStack?.typeId !== PIN_ID) return;
+  const player = event.player;
+  system.run(() => {
+    const kind = getSelectedKind(player);
+    updatePinNames(player, kind);
+    actionBar(player, `§b${pinItemName(kind, langOf(player))}§r`);
+  });
 });
 
 world.afterEvents.itemUse.subscribe((event) => {
