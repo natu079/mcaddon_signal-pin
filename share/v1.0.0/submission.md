@@ -13,8 +13,8 @@
   - ギャラリーに新スクリーンショット2枚（mode menu / mob pin）を追加済み
 - AORIN: **v1.0.0 更新済み** — https://aorin.net/v/Signal-Pin-C19g/
   - 本文・スクリーンショット2枚・v1.0.0ファイルを更新済み
-- クラフターズコロニー: **未更新（ログイン切れのため）** — https://minecraft-mcworld.com/284542/
-  - ログイン後に v1.0.0 ファイル・記事・サムネイルへ差し替え
+- クラフターズコロニー: **v1.0.0 更新済み** — https://minecraft-mcworld.com/284542/
+  - 記事・サムネイル（sig2_mob）・配布ファイルを v1.0.0 に差し替え済み（旧ファイル・旧サムネイルは削除）
 - MCPEDL: CurseForge承認待ち（Project ID 1897220）
 
 ## 用意するファイル
