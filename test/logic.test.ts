@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   PING_KINDS,
   PIN_TTL_TICKS,
+  autoRangeChunks,
   directionArrow,
   formatDimensionName,
   formatDistance,
@@ -16,6 +17,7 @@ import {
   parsePingKind,
   pickActivePing,
   pruneExpiredPings,
+  resolveRangeChunks,
 } from "../src/logic";
 import type { PingRecord } from "../src/logic";
 
@@ -163,6 +165,23 @@ test("HUDは同じディメンションでは矢印と距離、違う場合は�
     "en"
   );
   assert.match(other, /other dimension/);
+});
+
+test("自動距離は端末の最大描画距離を使い、最大16チャンクに収める", () => {
+  assert.equal(autoRangeChunks(undefined), 16);
+  assert.equal(autoRangeChunks(8), 8);
+  assert.equal(autoRangeChunks(12.8), 12);
+  assert.equal(autoRangeChunks(32), 16);
+  assert.equal(autoRangeChunks(0), 16);
+  assert.equal(autoRangeChunks(-5), 16);
+});
+
+test("手動距離は1〜32チャンク、未設定なら自動に戻る", () => {
+  assert.equal(resolveRangeChunks(undefined, 10), 10);
+  assert.equal(resolveRangeChunks(10, 8), 10);
+  assert.equal(resolveRangeChunks(64, 8), 32);
+  assert.equal(resolveRangeChunks(5.9, 8), 5);
+  assert.equal(resolveRangeChunks(0, 8), 8);
 });
 
 test("期限切れの合図は消え、優先度の高い合図が選ばれる", () => {

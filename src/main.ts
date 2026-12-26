@@ -17,9 +17,10 @@ import type {
 } from "@minecraft/server";
 import {
   MAX_ACTIVE_PINGS,
+  MAX_RANGE_CHUNKS,
+  MIN_RANGE_CHUNKS,
   PIN_COOLDOWN_TICKS,
   PIN_ID,
-  PIN_TARGET_RANGE,
   PIN_TTL_TICKS,
   PING_KINDS,
   PING_KIND_BY_ID,
@@ -35,6 +36,7 @@ import {
   pinItemName,
   prefix,
   pruneExpiredPings,
+  resolveRangeChunks,
 } from "./logic";
 import type { Lang, PingKind, PingKindId, PingRecord } from "./logic";
 
@@ -44,6 +46,7 @@ const SETTING_KEYS = {
   hud: "signal_pin:hud",
   beacon: "signal_pin:beacon",
   selectedKind: "signal_pin:last_kind",
+  rangeChunks: "signal_pin:range_chunks",
   starterGiven: "signal_pin:starter_given",
 } as const;
 
@@ -191,7 +194,10 @@ function customEntityLabel(entity: Entity): string | undefined {
 }
 
 /** Find the mob at the crosshair, or the block/location behind it. */
-function resolveAimedTarget(player: Player): TargetHit | undefined {
+function resolveAimedTarget(
+  player: Player,
+  maxDistance: number
+): TargetHit | undefined {
   let eye: Vector3 = player.location;
   try {
     eye = player.getHeadLocation();
@@ -202,7 +208,7 @@ function resolveAimedTarget(player: Player): TargetHit | undefined {
   let mobHits: Array<{ entity: Entity; distance: number }> = [];
   try {
     mobHits = player
-      .getEntitiesFromViewDirection({ maxDistance: PIN_TARGET_RANGE })
+      .getEntitiesFromViewDirection({ maxDistance })
       .filter((hit) => isMobEntity(hit.entity))
       .map((hit) => ({ entity: hit.entity, distance: hit.distance }))
       .sort((a, b) => a.distance - b.distance);
@@ -212,7 +218,7 @@ function resolveAimedTarget(player: Player): TargetHit | undefined {
 
   let blockLocation: Vector3 | undefined;
   try {
-    const hit = player.getBlockFromViewDirection({ maxDistance: PIN_TARGET_RANGE });
+    const hit = player.getBlockFromViewDirection({ maxDistance });
     if (hit) {
       blockLocation = {
         x: hit.block.location.x + hit.faceLocation.x,
@@ -268,6 +274,43 @@ function refreshTrackedTargets(): void {
   }
 }
 
+function getMaxRenderDistance(player: Player): number | undefined {
+  try {
+    const value = player.clientSystemInfo.maxRenderDistance;
+    return typeof value === "number" && Number.isFinite(value)
+      ? value
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function getCustomRangeChunks(player: Player): number | undefined {
+  try {
+    const value = player.getDynamicProperty(SETTING_KEYS.rangeChunks);
+    if (typeof value === "number" && Number.isFinite(value) && value >= MIN_RANGE_CHUNKS) {
+      return Math.floor(value);
+    }
+  } catch {
+    // ignore
+  }
+  return undefined;
+}
+
+interface RangeDetails {
+  chunks: number;
+  blocks: number;
+  customChunks?: number;
+  maxRenderDistance?: number;
+}
+
+function getRangeDetails(player: Player): RangeDetails {
+  const maxRenderDistance = getMaxRenderDistance(player);
+  const customChunks = getCustomRangeChunks(player);
+  const chunks = resolveRangeChunks(customChunks, maxRenderDistance);
+  return { chunks, blocks: chunks * 16, customChunks, maxRenderDistance };
+}
+
 function cooldownRemainingMs(player: Player): number {
   const until = cooldownUntil.get(player.id);
   if (until === undefined) return 0;
@@ -289,13 +332,14 @@ function sendPing(player: Player, kind: PingKind): void {
     return;
   }
 
-  const target = resolveAimedTarget(player);
+  const range = getRangeDetails(player);
+  const target = resolveAimedTarget(player, range.blocks);
   if (!target) {
     actionBar(
       player,
       lang === "ja"
-        ? "§7モブかブロックに照準を合わせてから使ってね"
-        : "§7Aim at a mob or a block before using the pin"
+        ? `§7モブかブロックに照準を合わせてね（届く距離 ${range.blocks}ブロック）`
+        : `§7Aim at a mob or block (range ${range.blocks} blocks)`
     );
     return;
   }
@@ -371,15 +415,25 @@ function sendPing(player: Player, kind: PingKind): void {
 function openPinMenu(player: Player): void {
   const lang = langOf(player);
   const current = getSelectedKind(player);
+  const range = getRangeDetails(player);
+  const rangeMode =
+    range.customChunks !== undefined
+      ? lang === "ja"
+        ? `手動 ${range.chunks}チャンク`
+        : `manual ${range.chunks} chunks`
+      : lang === "ja"
+        ? `自動 ${range.chunks}チャンク`
+        : `auto ${range.chunks} chunks`;
+  const rangeLine =
+    lang === "ja"
+      ? `狙える距離: ${range.blocks}ブロック（${rangeMode}）`
+      : `Aim range: ${range.blocks} blocks (${rangeMode})`;
   const form = new ActionFormData()
     .title(lang === "ja" ? "合図ピンのモード" : "Signal Pin mode")
     .body(
       lang === "ja"
-        ? `送信する合図を選んでください。
-現在: ${current.colorCode}${current.label.ja}§r
-
-通常使用で、狙ったモブ（いなければ照準先の地点）にすぐピンを刺します。`
-        : `Choose the signal mode to send.\nCurrent: ${current.colorCode}${current.label.en}§r\n\nNormal use immediately pins the aimed mob (or the aimed point if no mob).`
+        ? `送信する合図を選んでください。\n現在: ${current.colorCode}${current.label.ja}§r\n${rangeLine}\n\n通常使用で、狙ったモブ（いなければ照準先の地点）にすぐピンを刺します。`
+        : `Choose the signal mode to send.\nCurrent: ${current.colorCode}${current.label.en}§r\n${rangeLine}\n\nNormal use immediately pins the aimed mob (or the aimed point if no mob).`
     );
 
   for (const kind of PING_KINDS) {
@@ -528,7 +582,7 @@ function hasNearbyViewer(ping: PingRecord, radius: number): boolean {
 function spawnBeacon(ping: PingRecord): void {
   const kind = PING_KIND_BY_ID.get(ping.kindId);
   if (!kind) return;
-  if (!hasNearbyViewer(ping, 144)) return;
+  if (!hasNearbyViewer(ping, 256)) return;
 
   let dimension;
   try {
@@ -554,6 +608,19 @@ function spawnBeacon(ping: PingRecord): void {
     }
   } catch {
     // Chunk may be unloaded; the next tick will try again if it loads.
+  }
+
+  // Floating pin icon visible to all nearby players.
+  try {
+    const markerY =
+      ping.y + 2.15 + Math.sin(system.currentTick * 0.18 + ping.id) * 0.12;
+    dimension.spawnParticle(
+      "signal_pin:pin_marker",
+      { x: baseX, y: markerY, z: baseZ },
+      molang
+    );
+  } catch {
+    // ignore
   }
 
   // A small ground ring helps locate the exact spot.
@@ -712,6 +779,57 @@ system.beforeEvents.startup.subscribe((event) => {
         };
       }
       system.run(() => sendPing(player, kind));
+      return { status: CustomCommandStatus.Success };
+    }
+  );
+
+  registry.registerCommand(
+    {
+      name: "signal_pin:range",
+      description: "Set aim range in chunks (0 = auto, 1-32 = manual)",
+      permissionLevel: CommandPermissionLevel.Any,
+      cheatsRequired: false,
+      mandatoryParameters: [{ name: "chunks", type: CustomCommandParamType.Integer }],
+    },
+    (origin, chunksRaw) => {
+      const player = origin.sourceEntity;
+      if (!(player instanceof Player)) {
+        return {
+          status: CustomCommandStatus.Failure,
+          message: "This command can only be run by a player.",
+        };
+      }
+      const value = Number(chunksRaw);
+      if (
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value > MAX_RANGE_CHUNKS ||
+        Math.floor(value) !== value
+      ) {
+        return {
+          status: CustomCommandStatus.Failure,
+          message: `Use 0 (auto) or ${MIN_RANGE_CHUNKS}-${MAX_RANGE_CHUNKS} chunks.`,
+        };
+      }
+      system.run(() => {
+        try {
+          if (value === 0) {
+            player.setDynamicProperty(SETTING_KEYS.rangeChunks, undefined);
+          } else {
+            player.setDynamicProperty(SETTING_KEYS.rangeChunks, value);
+          }
+        } catch {
+          // ignore
+        }
+        const range = getRangeDetails(player);
+        const lang = langOf(player);
+        actionBar(
+          player,
+          lang === "ja"
+            ? `§a狙える距離を ${range.blocks}ブロック（${range.chunks}チャンク）に設定しました`
+            : `§aAim range set to ${range.blocks} blocks (${range.chunks} chunks)`
+        );
+      });
       return { status: CustomCommandStatus.Success };
     }
   );

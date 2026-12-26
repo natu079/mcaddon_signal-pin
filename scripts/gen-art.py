@@ -94,6 +94,20 @@ def make_pin_sprite() -> Image.Image:
     return img
 
 
+def make_marker_texture(sprite: Image.Image) -> Image.Image:
+    """White, tintable floating pin marker (transparent center hole)."""
+    img = Image.new("RGBA", (16, 16), CLEAR)
+    src = sprite.convert("RGBA")
+    for y in range(16):
+        for x in range(16):
+            if src.getpixel((x, y))[3] > 0:
+                img.putpixel((x, y), (255, 255, 255, 255))
+    # Center hole in the pin head.
+    for x, y in ((7, 4), (8, 4), (7, 5), (8, 5)):
+        img.putpixel((x, y), CLEAR)
+    return img
+
+
 def make_spark_texture() -> Image.Image:
     """16x16 flat pixel spark texture (white; tinted in particle JSON)."""
     img = Image.new("RGBA", (16, 16), CLEAR)
@@ -279,6 +293,7 @@ def main() -> None:
 
     sprite = make_pin_sprite()
     sprite.save(ITEM_DIR / "sp_pin.png")
+    make_marker_texture(sprite).save(PARTICLE_DIR / "signal_pin_marker.png")
     make_spark_texture().save(PARTICLE_DIR / "signal_pin_spark.png")
 
     logo_rgba = make_logo_32()

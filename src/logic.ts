@@ -48,8 +48,10 @@ export const PIN_TTL_TICKS = 12 * 20;
 export const PIN_COOLDOWN_TICKS = 40;
 export const MAX_ACTIVE_PINGS = 16;
 export const MAX_NAME_LENGTH = 32;
-export const PIN_TARGET_RANGE = 48;
 export const MAX_TARGET_LABEL_LENGTH = 32;
+export const MIN_RANGE_CHUNKS = 1;
+export const AUTO_RANGE_CHUNK_CAP = 16;
+export const MAX_RANGE_CHUNKS = 32;
 
 export const PING_KINDS: readonly PingKind[] = [
   {
@@ -257,6 +259,37 @@ export function pruneExpiredPings(pings: readonly PingRecord[], now: number): Pi
 export function clampName(name: string): string {
   const trimmed = name.trim();
   return trimmed.length > MAX_NAME_LENGTH ? trimmed.slice(0, MAX_NAME_LENGTH) : trimmed;
+}
+
+export function autoRangeChunks(maxRenderDistance: number | undefined): number {
+  if (
+    typeof maxRenderDistance !== "number" ||
+    !Number.isFinite(maxRenderDistance) ||
+    maxRenderDistance <= 0
+  ) {
+    return AUTO_RANGE_CHUNK_CAP;
+  }
+  return Math.max(
+    MIN_RANGE_CHUNKS,
+    Math.min(AUTO_RANGE_CHUNK_CAP, Math.floor(maxRenderDistance))
+  );
+}
+
+export function resolveRangeChunks(
+  customChunks: number | undefined,
+  maxRenderDistance: number | undefined
+): number {
+  if (
+    typeof customChunks === "number" &&
+    Number.isFinite(customChunks) &&
+    customChunks >= MIN_RANGE_CHUNKS
+  ) {
+    return Math.max(
+      MIN_RANGE_CHUNKS,
+      Math.min(MAX_RANGE_CHUNKS, Math.floor(customChunks))
+    );
+  }
+  return autoRangeChunks(maxRenderDistance);
 }
 
 export function clampTargetLabel(label: string): string {

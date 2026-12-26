@@ -74,6 +74,7 @@ grep -q "\[signal-pin\] loaded" "$screen_log" ||
 
 echo "==> パーティクル ID とカスタムコマンドを確認"
 send "particle signal_pin:beam_spark 0 104 0"
+send "particle signal_pin:pin_marker 0 104 0"
 send "give @a signal_pin:pin"
 send "signal_pin:ping"
 send "signal_pin:send here"
