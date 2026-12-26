@@ -5,6 +5,18 @@
 - v0.1.2 公開版からの **v1.0.0** 更新
 - メジャー更新: 狙ったモブ／地点へのピン、浮遊ピンマーカー、描画距離ベースの狙える距離、モード名のアイテム表示、モブ名表示、長押し連続使用の抑制
 
+## 更新状況（2026-12-27）
+
+- GitHub: **更新済み** — https://github.com/natu079/mcaddon_signal-pin/releases/tag/v1.0.0
+- CurseForge: **v1.0.0アップロード済み（Processing）** — 管理画面 https://authors.curseforge.com/#/projects/1897220/files
+  - Description を v1.0.0 に更新済み
+  - ギャラリーに新スクリーンショット2枚（mode menu / mob pin）を追加済み
+- AORIN: **v1.0.0 更新済み** — https://aorin.net/v/Signal-Pin-C19g/
+  - 本文・スクリーンショット4枚・v1.0.0ファイルを更新済み
+- クラフターズコロニー: **未更新（ログイン切れのため）** — https://minecraft-mcworld.com/284542/
+  - ログイン後に v1.0.0 ファイル・記事・サムネイルへ差し替え
+- MCPEDL: CurseForge承認待ち（Project ID 1897220）
+
 ## 用意するファイル
 
 | 用途 | ファイル |
